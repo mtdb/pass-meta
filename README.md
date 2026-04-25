@@ -8,7 +8,7 @@ A [pass](https://www.passwordstore.org/) extension that provides a schema to org
 - File attachment support
 - Basic TOTP support
 
-## Requerements
+## Requirements
 
 - pass 1.7.0 or later for extension support
 - oathtool for TOTP support
@@ -24,7 +24,7 @@ apt install oathtool yq
 brew install oath-toolkit yq
 ```
 
-## Ussage
+## Usage
 
 ```
 Usage:
@@ -101,12 +101,12 @@ otp: BASE32SECRET3232
 
 ## Options
 
-Set these enviroment variables to configure the command behavior
+Set these environment variables to configure the command behavior
 
-- PASSWORD*STORE_META_START_DELIMITER *(default: ⊥)\_
-- PASSWORD*STORE_META_END_DELIMITER *(default: ⊤)\_
-- PASSWORD*STORE_ATTACHMENTS_DIR *(default: $PREFIX/.attachments)\_
-- PASSWORD*STORE_TOTP_KEY_IDENTIFIER *(default: otp)\_
+- `PASSWORD_STORE_META_START_DELIMITER` *(default: ⊥)*
+- `PASSWORD_STORE_META_END_DELIMITER` *(default: ⊤)*
+- `PASSWORD_STORE_ATTACHMENTS_DIR` *(default: $PREFIX/.attachments)*
+- `PASSWORD_STORE_TOTP_KEY_IDENTIFIER` *(default: otp)*
 
 ## Installation
 
@@ -117,4 +117,8 @@ Note: make sure the `yq` and `oathtool` commands are available in your console
 
 ## Run tests
 
-docker-compose -f test.yml up
+Ensure you have `pytest` installed, then run:
+
+```bash
+make test
+```
