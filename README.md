@@ -1,131 +1,176 @@
 # pass-meta
 
-A [pass](https://www.passwordstore.org/) extension that provides a schema to organize the metadata in yaml format, the idea is to have a valid yaml document within `⊥` and `⊤` delimiters, it is not relevant the content out of them, then you can edit the document following the yaml rules inside the delimiters or write without rules outside them.
+A [pass](https://www.passwordstore.org/) extension for keeping structured metadata (usernames, URLs, TOTP secrets, attached files) inside your password entries.
+
+Metadata lives in a YAML document between `⊥` and `⊤` delimiters at the end of the entry. Everything outside the delimiters, including the password on the first line, is left untouched, so entries keep working with `pass show`, `pass -c` and other tools.
+
+```
+S3cr3tP4ssw0rd
+this is a free-form note
+⊥
+{
+  "username": "mtdb",
+  "url": "https://example.com"
+}
+⊤
+```
 
 ## Features
 
-- Add and copy metadata in yaml format
-- File attachment support
-- Basic TOTP support
+- `pass append` adds or updates a key in an entry's metadata.
+- `pass meta` prints a key or copies it to the clipboard.
+- **Nested keys:** `db.host` reads and writes `{"db": {"host": …}}`.
+- **TOTP:** the `otp` key holds a base32 secret, and `pass meta` prints the current 6-digit code.
+- **Attachments:** files are encrypted into the store and opened with the system viewer.
+- Works with git-backed stores (each change is committed) and with per-folder `.gpg-id` recipients.
 
 ## Requirements
 
-- pass 1.7.0 or later for extension support
-- oathtool for TOTP support
-- yq from https://pypi.org/project/yq/
+- [pass](https://www.passwordstore.org/) 1.7 or later (for extension support)
+- [yq](https://github.com/kislyuk/yq), **the Python one** (a jq wrapper), not the Go `yq` by mikefarah. Check with `yq --version`: it should print a jq version.
+- `oathtool`, for TOTP
+- `xdg-open` on Linux, or `open` on macOS, for attachments
 
-To install the requirements in Ubuntu or MacOS systems are:
+**Debian / Ubuntu**
 
-```
-apt install oathtool yq
+```bash
+sudo apt install pass yq oathtool
 ```
 
+**macOS** (Homebrew's `yq` formula is the Go one, so install `python-yq` instead)
+
+```bash
+brew install pass python-yq oath-toolkit
 ```
-brew install oath-toolkit yq
+
+**Any platform** (with pip)
+
+```bash
+pip install yq   # needs jq installed
 ```
+
+## Installation
+
+1. Copy the extensions into your store's extension folder and make them executable:
+
+   ```bash
+   mkdir -p ~/.password-store/.extensions
+   install -m 755 append.bash meta.bash ~/.password-store/.extensions/
+   ```
+
+   (If you set `PASSWORD_STORE_DIR`, use `$PASSWORD_STORE_DIR/.extensions` instead.)
+
+2. Enable user extensions, for example in your shell profile:
+
+   ```bash
+   export PASSWORD_STORE_ENABLE_EXTENSIONS=true
+   ```
 
 ## Usage
 
 ```
-Usage:
-    pass append pass-name key-name [value|file-path]
-        Add a new key/value pair in the document metadata
-    pass meta pass-name key-name [--clip,-c]
-        Show existing key and optionally put it on the clipboard.
-        If the key value is a file, it will open using the xdg-open command.
+pass append pass-name key-name [value|file-path]
+    Add or update a key in the entry's metadata. Asks for the value if
+    none is given, and asks before replacing an existing key. If the
+    value is a path to an existing file, offers to attach it.
+
+pass meta pass-name key-name [--clip,-c]
+    Print the key's value, or copy it to the clipboard with --clip.
+    Attachments are decrypted to a temporary file and opened;
+    TOTP keys print the current code.
 ```
 
-## Example
+### Add and read metadata
 
-`pass Super/Secret`
-
-```
-S3cr3tP4ssw0rd
-this is a secret note
-```
-
-`pass append Super/Secret username mtdb`
-
-`pass Super/Secret`
-
-```
-S3cr3tP4ssw0rd
-this is a secret note
-⊥
-username: mtdb
-⊤
-```
-
-`pass meta Super/Secret username` _(use -c to copy instead show)_
-
-```
+```console
+$ pass append Super/Secret username mtdb
+$ pass append Super/Secret url https://example.com
+$ pass meta Super/Secret username
 mtdb
+$ pass meta -c Super/Secret username
+Copied username to clipboard. Will clear in 45 seconds.
 ```
 
-`pass append Super/Secret secretimage /secret/image.png` _(the command detects if the file exists before executing)_
+Values can contain spaces, quotes and backslashes; quote them as you would for any shell command.
 
-`pass Super/Secret`
+### Nested keys
 
-```
-S3cr3tP4ssw0rd
-this is a secret note
-⊥
-username: mtdb
-secretimage: //sFDuY8jez8H2rful.gpg
-⊤
-```
+A dot in the key name creates or reads a nested key:
 
-`pass meta Super/Secret secretimage` _(show the image)_
-
-The command shows the file following the mailcap rules.
-
-`pass append Super/Secret otp BASE32SECRET3232`
-
-`pass Super/Secret`
-
-```
-S3cr3tP4ssw0rd
-this is a secret note
-⊥
-username: mtdb
-secretimage: //sFDuY8jez8H2rful.gpg
-otp: BASE32SECRET3232
-⊤
+```console
+$ pass append Super/Secret db.user admin
+$ pass append Super/Secret db.host localhost
+$ pass meta Super/Secret db.host
+localhost
 ```
 
-`pass meta Super/Secret otp` _(assume base32 standard totp secret)_
+### TOTP
 
-```
+```console
+$ pass append Super/Secret otp JBSWY3DPEHPK3PXP
+$ pass meta Super/Secret otp
 456123
 ```
 
-## Options
+The secret must be base32. To use a different key name, set `PASSWORD_STORE_TOTP_KEY_IDENTIFIER`.
 
-Set these environment variables to configure the command behavior
+### Attachments
 
-- `PASSWORD_STORE_META_START_DELIMITER` *(default: ⊥)*
-- `PASSWORD_STORE_META_END_DELIMITER` *(default: ⊤)*
-- `PASSWORD_STORE_ATTACHMENTS_DIR` *(default: $PREFIX/.attachments)*
-- `PASSWORD_STORE_TOTP_KEY_IDENTIFIER` *(default: otp)*
-
-## Installation
-
-- Enable password-store extensions by setting `PASSWORD_STORE_ENABLE_EXTENSIONS=true`
-- Copy append.bash and meta.bash into `~/password-store/.extensions`
-
-Note: make sure the `yq` and `oathtool` commands are available in your console
-
-## Run tests
-
-The suite uses [bats-core](https://github.com/bats-core/bats-core), vendored as git submodules, and runs against the real `pass`, `gpg`, `yq` and `oathtool` with a throwaway GPG home and password store.
-
-```bash
-git submodule update --init --recursive  # or let `make test` do it
-make test
+```console
+$ pass append Super/Secret passport ~/scans/passport.pdf
+You want to attach the file? [y/N] y
+$ pass meta Super/Secret passport
+Press [Enter] after you have finished viewing the file.
 ```
 
-Run a single file or filter by name:
+The file is encrypted for the same recipients as the entry and stored as `.attachments/<random>.gpg`. The metadata keeps only a reference such as `//sFDuY8jez8H2rful.gpg`. When you view it, the decrypted copy is written to pass's secure temporary folder and deleted when you press Enter. Replacing or overwriting an attachment key deletes the old encrypted file.
+
+Answer `N` to store the path itself as a plain value instead.
+
+### Editing by hand
+
+`pass edit` works fine. Inside the delimiters you can write any YAML:
+
+```
+S3cr3tP4ssw0rd
+⊥
+username: mtdb
+urls:
+  - https://example.com
+  - https://example.org
+⊤
+```
+
+Note that `pass append` rewrites the whole block as JSON (which is also valid YAML), so YAML comments and formatting are not preserved after the next append.
+
+## Configuration
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PASSWORD_STORE_META_START_DELIMITER` | `⊥` | Line that opens the metadata block |
+| `PASSWORD_STORE_META_END_DELIMITER` | `⊤` | Line that closes the metadata block |
+| `PASSWORD_STORE_ATTACHMENTS_DIR` | `$PASSWORD_STORE_DIR/.attachments` | Where encrypted attachments are stored |
+| `PASSWORD_STORE_TOTP_KEY_IDENTIFIER` | `otp` | Key name treated as a TOTP secret |
+
+The standard pass variables (`PASSWORD_STORE_DIR`, `PASSWORD_STORE_CLIP_TIME`, `PASSWORD_STORE_GPG_OPTS`, …) are honoured as usual.
+
+## Development
+
+The tests use [bats-core](https://github.com/bats-core/bats-core), included as git submodules. They run the real `pass`, `gpg`, `yq` and `oathtool` against a throwaway GPG home and password store, so your own keys and store are never touched.
 
 ```bash
-tests/bats/bin/bats tests/meta.bats --filter otp
+git clone --recurse-submodules <repo-url>   # or: git submodule update --init
+make test    # run the test suite
+make lint    # run shellcheck on the scripts and tests
 ```
+
+Run a single file or filter tests by name:
+
+```bash
+tests/bats/bin/bats tests/append.bats
+tests/bats/bin/bats tests --filter otp
+```
+
+## License
+
+GPL-2.0, see [LICENSE](LICENSE).
