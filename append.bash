@@ -39,7 +39,7 @@ cmd_append() {
     die "Error: $path is not in the password store."
   elif [[ -n $key && -z $value ]]; then
     # Prompt user for value if not provided
-    read -r -p "Write the vaue for $key: " value || exit 1
+    read -r -p "Write the value for $key: " value || exit 1
   fi
 
   set_gpg_recipients "$(dirname "$path")"
