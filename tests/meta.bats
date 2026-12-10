@@ -114,3 +114,11 @@ setup()         { common_setup; }
   assert_failure
   assert_output --partial "username is not in the password file"
 }
+
+@test "meta reports decryption failures" {
+  echo "not a gpg file" > "$PASSWORD_STORE_DIR/Test/Service.gpg"
+
+  run pass meta Test/Service username
+  assert_failure
+  assert_output --partial "Decryption failed"
+}

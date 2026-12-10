@@ -61,7 +61,8 @@ cmd_meta() {
   fi
 
   # Decrypt the password file to retrieve its contents
-  local secret="$($GPG -d "${GPG_OPTS[@]}" "$passfile")" || die "Decryption failed"
+  local secret
+  secret="$($GPG -d "${GPG_OPTS[@]}" "$passfile")" || die "Decryption failed"
 
   # Extract metadata section between delimiters, if present.
   # Without one, default to null so the key lookup below reports it missing.
