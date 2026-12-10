@@ -42,7 +42,7 @@ cmd_append() {
     read -r -p "Write the vaue for $key: " value || exit 1
   fi
 
-  set_gpg_recipients "$(dirname "$path")"+
+  set_gpg_recipients "$(dirname "$path")"
 
   # Handle attachment if the value is a file
   if [[ -f $value ]]; then

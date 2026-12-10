@@ -46,3 +46,15 @@ setup()         { common_setup; }
   run git -C "$PASSWORD_STORE_DIR" log -1 --format=%s
   assert_output "Edit metadata for Test/Service."
 }
+
+@test "append honours the .gpg-id of the entry's folder" {
+  pass init -p Team other@example.com >/dev/null
+  pass insert -m Team/Service <<< "teampw" >/dev/null
+
+  run pass append Team/Service username teamuser
+  assert_success
+
+  other_sub="$(gpg --with-colons --list-keys other@example.com | awk -F: '/^sub/ { print $5 }')"
+  run recipients_of "$PASSWORD_STORE_DIR/Team/Service.gpg"
+  assert_output "$other_sub"
+}
