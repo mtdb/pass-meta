@@ -2,16 +2,14 @@
 
 A [pass](https://www.passwordstore.org/) extension for keeping structured metadata (usernames, URLs, TOTP secrets, attached files) inside your password entries.
 
-Metadata lives in a YAML document between `⊥` and `⊤` delimiters at the end of the entry. Everything outside the delimiters, including the password on the first line, is left untouched, so entries keep working with `pass show`, `pass -c` and other tools.
+Metadata is a list of `key: value` lines between `⊥` and `⊤` delimiters. Everything outside the delimiters, including the password on the first line, is left untouched, so entries keep working with `pass show`, `pass -c` and other tools.
 
 ```
 S3cr3tP4ssw0rd
 this is a free-form note
 ⊥
-{
-  "username": "mtdb",
-  "url": "https://example.com"
-}
+username: mtdb
+url: https://example.com
 ⊤
 ```
 
@@ -19,34 +17,20 @@ this is a free-form note
 
 - `pass append` adds or updates a key in an entry's metadata.
 - `pass meta` prints a key or copies it to the clipboard.
-- **Nested keys:** `db.host` reads and writes `{"db": {"host": …}}`.
 - **TOTP:** the `otp` key holds a base32 secret, and `pass meta` prints the current 6-digit code.
 - **Attachments:** files are encrypted into the store and opened with the system viewer.
 - Works with git-backed stores (each change is committed) and with per-folder `.gpg-id` recipients.
+- Plain bash: no YAML or JSON tools needed.
 
 ## Requirements
 
 - [pass](https://www.passwordstore.org/) 1.7 or later (for extension support)
-- [yq](https://github.com/kislyuk/yq), **the Python one** (a jq wrapper), not the Go `yq` by mikefarah. Check with `yq --version`: it should print a jq version.
-- `oathtool`, for TOTP
+- `oathtool`, only for TOTP
 - `xdg-open` on Linux, or `open` on macOS, for attachments
 
-**Debian / Ubuntu**
-
 ```bash
-sudo apt install pass yq oathtool
-```
-
-**macOS** (Homebrew's `yq` formula is the Go one, so install `python-yq` instead)
-
-```bash
-brew install pass python-yq oath-toolkit
-```
-
-**Any platform** (with pip)
-
-```bash
-pip install yq   # needs jq installed
+sudo apt install pass oathtool      # Debian / Ubuntu
+brew install pass oath-toolkit      # macOS
 ```
 
 ## Installation
@@ -57,7 +41,7 @@ pip install yq   # needs jq installed
    make install
    ```
 
-   This installs `append.bash` and `meta.bash` as executables into `$PASSWORD_STORE_DIR/.extensions` (default `~/.password-store/.extensions`). To install somewhere else, run `make install EXTENSIONS_DIR=/path/to/dir`. Run it again after pulling updates, and use `make uninstall` to remove them.
+   This installs `append.bash` and `meta.bash` as executables, plus the shared `meta-common.sh` they both load, into `$PASSWORD_STORE_DIR/.extensions` (default `~/.password-store/.extensions`). To install somewhere else, run `make install EXTENSIONS_DIR=/path/to/dir`. Run it again after pulling updates, and use `make uninstall` to remove them.
 
 2. Enable user extensions, for example in your shell profile:
 
@@ -90,18 +74,7 @@ $ pass meta -c Super/Secret username
 Copied username to clipboard. Will clear in 45 seconds.
 ```
 
-Values can contain spaces, quotes and backslashes; quote them as you would for any shell command.
-
-### Nested keys
-
-A dot in the key name creates or reads a nested key:
-
-```console
-$ pass append Super/Secret db.user admin
-$ pass append Super/Secret db.host localhost
-$ pass meta Super/Secret db.host
-localhost
-```
+Values can contain spaces, quotes, colons and backslashes; quote them as you would for any shell command. They are stored exactly as given, so a value must fit on one line and cannot start with a space. Keys cannot contain `:`, start with `#`, or start or end with a space.
 
 ### TOTP
 
@@ -128,19 +101,22 @@ Answer `N` to store the path itself as a plain value instead.
 
 ### Editing by hand
 
-`pass edit` works fine. Inside the delimiters you can write any YAML:
+`pass edit` works fine. Inside the delimiters, each line of the form `key: value` defines a key. The key is everything before the first `:`, and the value is the rest of the line without leading spaces. Other lines, such as `# comments` or blank lines, are ignored when reading and kept untouched by `pass append`, as is any text after `⊤`:
 
 ```
 S3cr3tP4ssw0rd
 ⊥
+# work account
 username: mtdb
-urls:
-  - https://example.com
-  - https://example.org
+url: https://example.com/login
 ⊤
 ```
 
-Note that `pass append` rewrites the whole block as JSON (which is also valid YAML), so YAML comments and formatting are not preserved after the next append.
+Values are not unquoted: `name: "mtdb"` reads as `"mtdb"`, quotes included. Lists and nested keys are not supported.
+
+### Upgrading from older versions
+
+Older versions stored the metadata as JSON (`{ "username": "mtdb" }`), which this version does not read. Convert those entries once with `pass edit`, rewriting the block as `key: value` lines.
 
 ## Configuration
 
@@ -155,7 +131,7 @@ The standard pass variables (`PASSWORD_STORE_DIR`, `PASSWORD_STORE_CLIP_TIME`, `
 
 ## Development
 
-The tests use [bats-core](https://github.com/bats-core/bats-core), included as git submodules. They run the real `pass`, `gpg`, `yq` and `oathtool` against a throwaway GPG home and password store, so your own keys and store are never touched.
+The tests use [bats-core](https://github.com/bats-core/bats-core), included as git submodules. They run the real `pass`, `gpg` and `oathtool` against a throwaway GPG home and password store, so your own keys and store are never touched.
 
 ```bash
 git clone --recurse-submodules <repo-url>   # or: git submodule update --init
