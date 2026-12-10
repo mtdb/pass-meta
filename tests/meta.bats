@@ -26,6 +26,7 @@ setup()         { common_setup; }
 @test "file attachment is encrypted and opened" {
   echo "secret data" > "$BATS_TEST_TMPDIR/cert.txt"
   stub uname 'echo Linux'
+  # shellcheck disable=SC2016 # $1 belongs to the stub, not to this shell
   stub xdg-open 'cat "$1"'
 
   run pass append Test/Service mycert "$BATS_TEST_TMPDIR/cert.txt" <<< "y"

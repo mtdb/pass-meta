@@ -50,8 +50,9 @@ cmd_append() {
     if [[ $response == [yY] ]]; then
       local is_file=true
       # Generate a random file name for the encrypted attachment
-      local file_name=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1)
-      mkdir -p $ATTACHMENTS
+      local file_name
+      file_name=$(tr -dc 'a-zA-Z0-9' < /dev/urandom | head -c 16)
+      mkdir -p "$ATTACHMENTS"
       # Attempt to encrypt the file until successful
       while ! $GPG -e "${GPG_RECIPIENT_ARGS[@]}" -o "$ATTACHMENTS/$file_name.gpg" "${GPG_OPTS[@]}" "$value"; do
         yesno "GPG encryption failed. Would you like to try again?"
@@ -61,7 +62,8 @@ cmd_append() {
   fi
 
   tmpdir  # Defines $SECURE_TMPDIR
-  local tmp_file="$(mktemp -u "$SECURE_TMPDIR/XXXXXX")-${path//\//-}.txt"
+  local tmp_file
+  tmp_file="$(mktemp -u "$SECURE_TMPDIR/XXXXXX")-${path//\//-}.txt"
   $GPG -d -o "$tmp_file" "${GPG_OPTS[@]}" "$passfile" || exit 1
 
   # Extract the secret and metadata from the decrypted content
@@ -75,10 +77,8 @@ cmd_append() {
     meta="null"
   fi
 
-  previous_value=$(printf '%s\n' "$meta" | yq -r --arg k "$key" 'getpath($k | split("."))')
-
   # If an error occurs when fetching previous value, exit
-  if [ $? -ne 0 ]; then
+  if ! previous_value=$(printf '%s\n' "$meta" | yq -r --arg k "$key" 'getpath($k | split("."))'); then
     die "$previous_value"
   elif [[ "$previous_value" != "null" ]]; then
     read -r -p "This key exists in the document, would you replace it? [y/N] " response
@@ -100,7 +100,9 @@ cmd_append() {
 
   # Create new metadata with the updated key/value pair. Key and value are
   # passed as data (dots address nested keys), never spliced into the filter.
-  local new_meta=$(printf '%s\n' "$meta" | yq --arg k "$key" --arg v "$value" 'setpath($k | split("."); $v)')
+  local new_meta
+  new_meta=$(printf '%s\n' "$meta" | yq --arg k "$key" --arg v "$value" 'setpath($k | split("."); $v)') \
+    || die "Error: could not update the metadata."
 
   # Write the updated metadata and the original secret back to the temporary file
   printf '%s\n%s\n%s\n%s\n' "$secret" "$META_START_DELIMITER" "$new_meta" "$META_END_DELIMITER" > "$tmp_file"

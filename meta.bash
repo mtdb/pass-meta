@@ -88,15 +88,16 @@ handle_secret() {
   local clip="$4"
 
   # Manage special cases where the secret start with //, indicating an embedded file, or the key is otp, which signifies a TOTP code
-  if [[ "$secret" =~ ^\/\/([a-zA-Z0-9]+).gpg$ ]]; then
+  if [[ "$secret" =~ ^//[a-zA-Z0-9]+\.gpg$ ]]; then
     # If key points to an encrypted file (starts with `//`)
-    local encrypted_file=$(echo "$ATTACHMENTS/$(echo "$secret" | sed -e "s/\/\///")")
+    local encrypted_file="$ATTACHMENTS/${secret#//}"
     tmpdir # Set up secure temporary directory ($SECURE_TMPDIR)
-    local tmp_file="$(mktemp -u "$SECURE_TMPDIR/XXXXXX")-${path//\//-}"
+    local tmp_file
+    tmp_file="$(mktemp -u "$SECURE_TMPDIR/XXXXXX")-${path//\//-}"
     $GPG -d -o "$tmp_file" "${GPG_OPTS[@]}" "$encrypted_file" || exit 1
     open_file "$tmp_file"
-    read -p "Press [Enter] after you have finished viewing the file."
-    rm $tmp_file
+    read -r -p "Press [Enter] after you have finished viewing the file."
+    rm -f "$tmp_file"
     exit 0
   elif [[ "$key" == "$TOTP_KEY_IDENTIFIER" ]]; then
     # Generate a TOTP code if the key is identified as a TOTP key
@@ -116,10 +117,10 @@ open_file() {
     if [[ "$OS" == "Linux" ]]; then
         xdg-open "$file"
     elif [[ "$OS" == "Darwin" ]]; then
-      case "$(file -b --mime-type $file | cut -d'/' -f1)" in
-        image) open -a Preview $file ;;
-        text) open -a TextEdit $file ;;
-        application) open -a Preview $file ;;  # pdf
+      case "$(file -b --mime-type "$file" | cut -d'/' -f1)" in
+        image) open -a Preview "$file" ;;
+        text) open -a TextEdit "$file" ;;
+        application) open -a Preview "$file" ;;  # pdf
         *) echo "Unsupported filetype." ;;
       esac
     else

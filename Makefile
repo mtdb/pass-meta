@@ -9,4 +9,4 @@ $(BATS):
 	git submodule update --init --recursive
 
 lint:
-	shellcheck -x append.bash meta.bash tests/test_helper/common.bash
+	shellcheck -x append.bash meta.bash tests/test_helper/common.bash tests/*.bats
