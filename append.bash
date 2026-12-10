@@ -107,7 +107,7 @@ cmd_append() {
   done
 
   # Add the encrypted attachment to git if it was created
-  if [[ is_file ]]; then
+  if [[ $is_file ]]; then
     git_add_file "$ATTACHMENTS/$file_name.gpg" "Add given attachment for $path to store."
   fi
 

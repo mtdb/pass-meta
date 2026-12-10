@@ -35,3 +35,14 @@ setup()         { common_setup; }
   assert_success
   assert_output --partial "secret data"
 }
+
+@test "append to a git store commits only the entry, no phantom attachment" {
+  pass git init >/dev/null
+
+  run pass append Test/Service username myuser
+  assert_success
+  refute_output --partial "fatal"
+  refute_output --partial "attachment"
+  run git -C "$PASSWORD_STORE_DIR" log -1 --format=%s
+  assert_output "Edit metadata for Test/Service."
+}
