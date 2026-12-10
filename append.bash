@@ -75,7 +75,7 @@ cmd_append() {
     meta="null"
   fi
 
-  previous_value=$(echo -e "$meta" | yq -r .$key)
+  previous_value=$(printf '%s\n' "$meta" | yq -r --arg k "$key" 'getpath($k | split("."))')
 
   # If an error occurs when fetching previous value, exit
   if [ $? -ne 0 ]; then
@@ -96,11 +96,12 @@ cmd_append() {
     fi
   fi
 
-  # Create new metadata with the updated key/value pair
-  local new_meta=$(echo -e "$meta" | yq '.'$key'="'$value'"')
+  # Create new metadata with the updated key/value pair. Key and value are
+  # passed as data (dots address nested keys), never spliced into the filter.
+  local new_meta=$(printf '%s\n' "$meta" | yq --arg k "$key" --arg v "$value" 'setpath($k | split("."); $v)')
 
   # Write the updated metadata and the original secret back to the temporary file
-  echo -e "$secret\n$META_START_DELIMITER\n$new_meta\n$META_END_DELIMITER" > "$tmp_file"
+  printf '%s\n%s\n%s\n%s\n' "$secret" "$META_START_DELIMITER" "$new_meta" "$META_END_DELIMITER" > "$tmp_file"
 
   while ! $GPG -e "${GPG_RECIPIENT_ARGS[@]}" -o "$passfile" "${GPG_OPTS[@]}" "$tmp_file"; do
       yesno "GPG encryption failed. Would you like to try again?"

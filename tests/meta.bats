@@ -58,3 +58,53 @@ setup()         { common_setup; }
   run recipients_of "$PASSWORD_STORE_DIR/Team/Service.gpg"
   assert_output "$other_sub"
 }
+
+@test "values with spaces and quotes round-trip" {
+  run pass append Test/Service note 'hello "world" it'"'"'s me'
+  assert_success
+
+  run pass meta Test/Service note
+  assert_output 'hello "world" it'"'"'s me'
+}
+
+@test "value cannot inject a yq expression" {
+  pass append Test/Service username myuser
+  run pass append Test/Service note 'x" | .username="pwned'
+  assert_success
+
+  run pass meta Test/Service username
+  assert_output "myuser"
+  run pass meta Test/Service note
+  assert_output 'x" | .username="pwned'
+}
+
+@test "keys with dashes work" {
+  run pass append Test/Service api-key abc123
+  assert_success
+
+  run pass meta Test/Service api-key
+  assert_success
+  assert_output "abc123"
+}
+
+@test "dotted keys address nested metadata" {
+  pass append Test/Service db.user admin
+  pass append Test/Service db.host localhost
+
+  run pass meta Test/Service db.user
+  assert_output "admin"
+  run pass meta Test/Service db.host
+  assert_output "localhost"
+}
+
+@test "backslashes in the password and values are preserved" {
+  pass insert -m Test/Backslash <<< 'p\tw\nrd' >/dev/null
+
+  run pass append Test/Backslash path 'C:\new\temp'
+  assert_success
+
+  run pass meta Test/Backslash path
+  assert_output 'C:\new\temp'
+  run pass show Test/Backslash
+  assert_line --index 0 'p\tw\nrd'
+}

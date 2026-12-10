@@ -64,12 +64,13 @@ cmd_meta() {
   local secret="$($GPG -d "${GPG_OPTS[@]}" "$passfile")" || die "Decryption failed"
 
   # Extract metadata section between delimiters, if present
-  if [[ $(echo -e "$secret" | tr "\n" "\r") =~ (.*$META_START_DELIMITER.*$META_END_DELIMITER.*)$ ]]; then
-    meta=$(echo -e "$secret" | tr "\n" "\r" | sed -e "s/.*$META_START_DELIMITER\r\(.*\)$META_END_DELIMITER.*/\1/"  | tr "\r" "\n")
+  if [[ $(printf '%s\n' "$secret" | tr "\n" "\r") =~ (.*$META_START_DELIMITER.*$META_END_DELIMITER.*)$ ]]; then
+    meta=$(printf '%s\n' "$secret" | tr "\n" "\r" | sed -e "s/.*$META_START_DELIMITER\r\(.*\)$META_END_DELIMITER.*/\1/"  | tr "\r" "\n")
   fi
 
-  # Use `yq` to extract the value for the specific key from the metadata
-  secret=$(echo -e "$meta" | yq -r .$key)
+  # Use `yq` to extract the value for the specific key from the metadata.
+  # The key is passed as data (dots address nested keys), never as code.
+  secret=$(printf '%s\n' "$meta" | yq -r --arg k "$key" 'getpath($k | split("."))')
   if [[ "$secret" == "null" ]]; then
     die "Error: $key is not in the password file." # Key not found in metadata
   fi
@@ -101,7 +102,7 @@ handle_secret() {
 
   # Output or copy the secret based on `clip` flag
   if [[ $clip -eq 0 ]]; then
-    echo -e "$secret"  # Output to terminal
+    printf '%s\n' "$secret"  # Output to terminal
   else
     clip "$secret" # Copy to clipboard
   fi
