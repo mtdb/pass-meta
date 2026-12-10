@@ -51,14 +51,13 @@ pip install yq   # needs jq installed
 
 ## Installation
 
-1. Copy the extensions into your store's extension folder and make them executable:
+1. From a clone of this repository, copy the extensions into your store's extension folder:
 
    ```bash
-   mkdir -p ~/.password-store/.extensions
-   install -m 755 append.bash meta.bash ~/.password-store/.extensions/
+   make install
    ```
 
-   (If you set `PASSWORD_STORE_DIR`, use `$PASSWORD_STORE_DIR/.extensions` instead.)
+   This installs `append.bash` and `meta.bash` as executables into `$PASSWORD_STORE_DIR/.extensions` (default `~/.password-store/.extensions`). To install somewhere else, run `make install EXTENSIONS_DIR=/path/to/dir`. Run it again after pulling updates, and use `make uninstall` to remove them.
 
 2. Enable user extensions, for example in your shell profile:
 
@@ -162,6 +161,7 @@ The tests use [bats-core](https://github.com/bats-core/bats-core), included as g
 git clone --recurse-submodules <repo-url>   # or: git submodule update --init
 make test    # run the test suite
 make lint    # run shellcheck on the scripts and tests
+make install # copy the extensions into your password store
 ```
 
 Run a single file or filter tests by name:
