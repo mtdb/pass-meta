@@ -45,7 +45,7 @@ setup()         { common_setup; }
   assert_output 'hello "world" it'"'"'s me'
 }
 
-@test "value cannot inject a yq expression" {
+@test "values that look like expressions are stored literally" {
   pass append Test/Service username myuser
   run pass append Test/Service note 'x" | .username="pwned'
   assert_success
@@ -65,7 +65,7 @@ setup()         { common_setup; }
   assert_output "abc123"
 }
 
-@test "dotted keys address nested metadata" {
+@test "keys may contain dots" {
   pass append Test/Service db.user admin
   pass append Test/Service db.host localhost
 
@@ -143,4 +143,28 @@ setup()         { common_setup; }
   assert_output --regexp '^[0-9]{6}$'
   run pass meta Test/Service otp
   assert_output "plain-value"
+}
+
+@test "metadata is stored as plain key: value lines" {
+  pass append Test/Service email email@example.com
+  pass append Test/Service test 1
+
+  run pass show Test/Service
+  assert_output "$(printf '%s\n' mypassword ⊥ 'email: email@example.com' 'test: 1' ⊤)"
+}
+
+@test "hand-written key: value lines are read" {
+  pass insert -m Test/Hand <<< $'pw\n⊥\n# a comment\nuser:bob\n  url :  https://example.com/a:b  \n⊤' >/dev/null
+
+  run pass meta Test/Hand user
+  assert_output "bob"
+  run pass meta Test/Hand url
+  assert_output "https://example.com/a:b  "
+}
+
+@test "quotes in values are kept literally" {
+  pass insert -m Test/Quotes <<< $'pw\n⊥\nname: "quoted"\n⊤' >/dev/null
+
+  run pass meta Test/Quotes name
+  assert_output '"quoted"'
 }

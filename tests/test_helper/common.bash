@@ -32,10 +32,12 @@ common_setup() {
   export STUB_BIN="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$STUB_BIN"
   export PATH="$STUB_BIN:$PATH"
+  # The extensions must not depend on yq/jq any more.
+  stub yq 'echo "yq must not be called" >&2; exit 99'
+  stub jq 'echo "jq must not be called" >&2; exit 99'
 
   pass init test@example.com >/dev/null
-  mkdir -p "$PASSWORD_STORE_DIR/.extensions"
-  install -m 755 "$REPO_ROOT/append.bash" "$REPO_ROOT/meta.bash" "$PASSWORD_STORE_DIR/.extensions/"
+  make -s -C "$REPO_ROOT" install EXTENSIONS_DIR="$PASSWORD_STORE_DIR/.extensions" >/dev/null
 
   pass insert -m Test/Service <<< "mypassword" >/dev/null
 }

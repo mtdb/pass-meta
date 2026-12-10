@@ -170,3 +170,39 @@ setup()         { common_setup; }
   run ls -A "$PASSWORD_STORE_DIR/.attachments"
   assert_output ""
 }
+
+@test "append keeps comments, other lines and text after the block" {
+  pass insert -m Test/Mixed <<< $'pw\n⊥\n# comment\nuser: old\n\nurl: x\n⊤\ntrailing note' >/dev/null
+
+  run pass append Test/Mixed user new <<< "y"
+  assert_success
+
+  run pass show Test/Mixed
+  assert_output "$(printf '%s\n' pw ⊥ '# comment' 'user: new' '' 'url: x' ⊤ 'trailing note')"
+}
+
+@test "append rejects keys the line format cannot store" {
+  for key in 'a:b' ' lead' 'trail ' '#comment'; do
+    run pass append Test/Service "$key" value
+    assert_failure
+    assert_output --partial "invalid key"
+  done
+}
+
+@test "append rejects multi-line values" {
+  run pass append Test/Service note $'line1\nline2: injected'
+  assert_failure
+  assert_output --partial "single line"
+
+  run pass meta Test/Service line2
+  assert_failure
+}
+
+@test "refused appends leave no attachment behind" {
+  pass append Test/Service doc plain
+  echo "data" > "$BATS_TEST_TMPDIR/file.txt"
+
+  run pass append Test/Service doc "$BATS_TEST_TMPDIR/file.txt" <<< "n"
+  assert_failure
+  assert [ ! -d "$PASSWORD_STORE_DIR/.attachments" ]
+}

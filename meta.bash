@@ -1,28 +1,18 @@
 #!/bin/bash
 
-META_START_DELIMITER="${PASSWORD_STORE_META_START_DELIMITER:-⊥}"
-META_END_DELIMITER="${PASSWORD_STORE_META_END_DELIMITER:-⊤}"
-ATTACHMENTS="${PASSWORD_STORE_ATTACHMENTS_DIR:-$PREFIX/.attachments}"
+# shellcheck source=meta-common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/meta-common.sh"
+
 TOTP_KEY_IDENTIFIER="${PASSWORD_STORE_TOTP_KEY_IDENTIFIER:-otp}"
 OS="$(uname)"
-
-# Check required utilities
-check_dependencies() {
-  for cmd in yq oathtool gpg; do
-    if ! command -v $cmd &>/dev/null; then
-      echo "Error: Required command $cmd not found." >&2
-      exit 1
-    fi
-  done
-}
-check_dependencies
 
 cmd_meta_usage() {
   cat <<- EOF
 Usage:
     $PROGRAM meta pass-name key-name [--clip,-c]
-        Show the key value and optionally copy it to the clipboard.
-        If the key value is a file, it will open using the xdg-open command.
+        Show the key's value, or copy it to the clipboard with --clip.
+        Attachments are opened with the system viewer; TOTP keys print
+        the current code.
 EOF
   exit 0
 }
@@ -61,22 +51,12 @@ cmd_meta() {
   fi
 
   # Decrypt the password file to retrieve its contents
-  local secret
-  secret="$($GPG -d "${GPG_OPTS[@]}" "$passfile")" || die "Decryption failed"
+  local content secret
+  content="$($GPG -d "${GPG_OPTS[@]}" "$passfile")" || die "Decryption failed"
 
-  # Extract metadata section between delimiters, if present.
-  # Without one, default to null so the key lookup below reports it missing.
-  local meta="null"
-  if [[ $(printf '%s\n' "$secret" | tr "\n" "\r") =~ (.*$META_START_DELIMITER.*$META_END_DELIMITER.*)$ ]]; then
-    meta=$(printf '%s\n' "$secret" | tr "\n" "\r" | sed -e "s/.*$META_START_DELIMITER\r\(.*\)$META_END_DELIMITER.*/\1/"  | tr "\r" "\n")
-  fi
-
-  # Use `yq` to extract the value for the specific key from the metadata.
-  # The key is passed as data (dots address nested keys), never as code.
-  secret=$(printf '%s\n' "$meta" | yq -r --arg k "$key" 'getpath($k | split("."))')
-  if [[ "$secret" == "null" ]]; then
-    die "Error: $key is not in the password file." # Key not found in metadata
-  fi
+  # Look the key up in the metadata block
+  meta_parse "$content"
+  secret=$(meta_get "$key") || die "Error: $key is not in the password file."
 
   handle_secret "$secret" "$key" "$path" "$clip"
 }
@@ -101,7 +81,8 @@ handle_secret() {
     exit 0
   elif [[ "$key" == "$TOTP_KEY_IDENTIFIER" ]]; then
     # Generate a TOTP code if the key is identified as a TOTP key
-    secret=$(oathtool --base32 --totp "$secret")
+    command -v oathtool &>/dev/null || die "Error: oathtool is required for TOTP codes."
+    secret=$(oathtool --base32 --totp "$secret") || exit 1
   fi
 
   # Output or copy the secret based on `clip` flag
