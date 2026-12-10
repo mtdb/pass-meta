@@ -128,7 +128,7 @@ setup()         { common_setup; }
 
   run pass meta --clip Test/Service username
   assert_success
-  assert_output --partial "Copied"
+  assert_output --partial "Copied username to clipboard"
   refute_output --partial "myuser"
   run head -1 "$clip_log"
   assert_output "myuser"

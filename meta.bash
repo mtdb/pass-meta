@@ -108,7 +108,7 @@ handle_secret() {
   if [[ $clip -eq 0 ]]; then
     printf '%s\n' "$secret"  # Output to terminal
   else
-    clip "$secret" # Copy to clipboard
+    clip "$secret" "$key" # Copy to clipboard
   fi
 }
 
