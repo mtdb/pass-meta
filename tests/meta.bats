@@ -108,3 +108,9 @@ setup()         { common_setup; }
   run pass show Test/Backslash
   assert_line --index 0 'p\tw\nrd'
 }
+
+@test "meta on an entry without metadata fails" {
+  run pass meta Test/Service username
+  assert_failure
+  assert_output --partial "username is not in the password file"
+}

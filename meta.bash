@@ -63,7 +63,9 @@ cmd_meta() {
   # Decrypt the password file to retrieve its contents
   local secret="$($GPG -d "${GPG_OPTS[@]}" "$passfile")" || die "Decryption failed"
 
-  # Extract metadata section between delimiters, if present
+  # Extract metadata section between delimiters, if present.
+  # Without one, default to null so the key lookup below reports it missing.
+  local meta="null"
   if [[ $(printf '%s\n' "$secret" | tr "\n" "\r") =~ (.*$META_START_DELIMITER.*$META_END_DELIMITER.*)$ ]]; then
     meta=$(printf '%s\n' "$secret" | tr "\n" "\r" | sed -e "s/.*$META_START_DELIMITER\r\(.*\)$META_END_DELIMITER.*/\1/"  | tr "\r" "\n")
   fi
