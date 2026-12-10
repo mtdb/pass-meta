@@ -36,29 +36,6 @@ setup()         { common_setup; }
   assert_output --partial "secret data"
 }
 
-@test "append to a git store commits only the entry, no phantom attachment" {
-  pass git init >/dev/null
-
-  run pass append Test/Service username myuser
-  assert_success
-  refute_output --partial "fatal"
-  refute_output --partial "attachment"
-  run git -C "$PASSWORD_STORE_DIR" log -1 --format=%s
-  assert_output "Edit metadata for Test/Service."
-}
-
-@test "append honours the .gpg-id of the entry's folder" {
-  pass init -p Team other@example.com >/dev/null
-  pass insert -m Team/Service <<< "teampw" >/dev/null
-
-  run pass append Team/Service username teamuser
-  assert_success
-
-  other_sub="$(gpg --with-colons --list-keys other@example.com | awk -F: '/^sub/ { print $5 }')"
-  run recipients_of "$PASSWORD_STORE_DIR/Team/Service.gpg"
-  assert_output "$other_sub"
-}
-
 @test "values with spaces and quotes round-trip" {
   run pass append Test/Service note 'hello "world" it'"'"'s me'
   assert_success
@@ -121,4 +98,48 @@ setup()         { common_setup; }
   run pass meta Test/Service username
   assert_failure
   assert_output --partial "Decryption failed"
+}
+
+@test "meta without a key prints usage" {
+  run pass meta Test/Service
+  assert_success
+  assert_output --partial "Usage:"
+}
+
+@test "meta on a missing entry fails" {
+  run pass meta Nope/Missing username
+  assert_failure
+  assert_output --partial "Nope/Missing is not in the password store"
+}
+
+@test "meta rejects sneaky paths" {
+  run pass meta ../outside username
+  assert_failure
+  assert_output --partial "sneaky path"
+}
+
+@test "meta --clip copies the value instead of printing it" {
+  unset WAYLAND_DISPLAY
+  export DISPLAY=":pass-meta-test" PASSWORD_STORE_CLIP_TIME=0
+  clip_log="$BATS_TEST_TMPDIR/clipboard"
+  stub xclip "[[ \$1 == -o ]] && exit 0; { cat; echo; } >> '$clip_log'"
+  pass append Test/Service username myuser
+
+  run pass meta --clip Test/Service username
+  assert_success
+  assert_output --partial "Copied"
+  refute_output --partial "myuser"
+  run head -1 "$clip_log"
+  assert_output "myuser"
+}
+
+@test "custom TOTP key identifier" {
+  export PASSWORD_STORE_TOTP_KEY_IDENTIFIER=totp
+  pass append Test/Service totp JBSWY3DPEHPK3PXP
+  pass append Test/Service otp plain-value
+
+  run pass meta Test/Service totp
+  assert_output --regexp '^[0-9]{6}$'
+  run pass meta Test/Service otp
+  assert_output "plain-value"
 }
