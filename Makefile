@@ -1,4 +1,12 @@
-.PHONY: tests
+BATS := tests/bats/bin/bats
 
-tests:
-	pytest tests/test_pass_meta.py
+.PHONY: test tests lint
+
+test tests: $(BATS)
+	$(BATS) tests
+
+$(BATS):
+	git submodule update --init --recursive
+
+lint:
+	shellcheck -x append.bash meta.bash tests/test_helper/common.bash

@@ -117,8 +117,15 @@ Note: make sure the `yq` and `oathtool` commands are available in your console
 
 ## Run tests
 
-Ensure you have `pytest` installed, then run:
+The suite uses [bats-core](https://github.com/bats-core/bats-core), vendored as git submodules, and runs against the real `pass`, `gpg`, `yq` and `oathtool` with a throwaway GPG home and password store.
 
 ```bash
+git submodule update --init --recursive  # or let `make test` do it
 make test
+```
+
+Run a single file or filter by name:
+
+```bash
+tests/bats/bin/bats tests/meta.bats --filter otp
 ```
