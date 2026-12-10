@@ -87,9 +87,11 @@ cmd_append() {
       exit 1
     fi
 
-    if [[ $is_file ]]; then
-      local old_path=$(echo "$ATTACHMENTS/$(echo "$previous_value" | sed -e "s/\/\///")")
-      rm $old_path
+    # Only a value shaped like an attachment reference (//name.gpg) may
+    # delete a file, and only inside the attachments dir.
+    if [[ $previous_value =~ ^//[a-zA-Z0-9]+\.gpg$ ]]; then
+      local old_path="$ATTACHMENTS/${previous_value#//}"
+      rm -f "$old_path"
       if [[ -n $INNER_GIT_DIR && ! -e $old_path ]]; then
         git -C "$INNER_GIT_DIR" rm -qr "$old_path"
       fi

@@ -140,3 +140,33 @@ setup()         { common_setup; }
   run recipients_of "$PASSWORD_STORE_DIR/Team/Service.gpg"
   assert_output "$other_sub"
 }
+
+@test "replacing a plain value with a file deletes nothing else" {
+  echo "keep" > "$BATS_TEST_TMPDIR/keep.txt"
+  echo "new" > "$BATS_TEST_TMPDIR/new.txt"
+  pass append Test/Service keep "$BATS_TEST_TMPDIR/keep.txt" <<< "y"
+  pass append Test/Service glob '*'
+  pass append Test/Service escape '../.gpg-id'
+
+  run pass append Test/Service glob "$BATS_TEST_TMPDIR/new.txt" <<< $'y\ny'
+  assert_success
+  run pass append Test/Service escape "$BATS_TEST_TMPDIR/new.txt" <<< $'y\ny'
+  assert_success
+
+  assert [ -f "$PASSWORD_STORE_DIR/.gpg-id" ]
+  run ls "$PASSWORD_STORE_DIR/.attachments"
+  assert_equal "${#lines[@]}" 3
+}
+
+@test "replacing an attachment with a plain value removes the old file" {
+  echo "data" > "$BATS_TEST_TMPDIR/file.txt"
+  pass append Test/Service doc "$BATS_TEST_TMPDIR/file.txt" <<< "y"
+
+  run pass append Test/Service doc plain <<< "y"
+  assert_success
+
+  run pass meta Test/Service doc
+  assert_output "plain"
+  run ls -A "$PASSWORD_STORE_DIR/.attachments"
+  assert_output ""
+}
